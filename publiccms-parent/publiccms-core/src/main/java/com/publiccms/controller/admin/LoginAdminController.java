@@ -39,6 +39,7 @@ import com.publiccms.logic.component.config.ConfigDataComponent;
 import com.publiccms.logic.component.config.SafeConfigComponent;
 import com.publiccms.logic.component.site.LockComponent;
 import com.publiccms.logic.component.site.SiteComponent;
+import com.publiccms.logic.component.LoginExceptionComponent;
 import com.publiccms.logic.service.log.LogLoginService;
 import com.publiccms.logic.service.log.LogOperateService;
 import com.publiccms.logic.service.sys.SysUserService;
@@ -78,6 +79,8 @@ public class LoginAdminController {
     protected SiteComponent siteComponent;
     @Resource
     protected SafeConfigComponent safeConfigComponent;
+    @Resource
+    protected LoginExceptionComponent loginExceptionComponent;
 
     /**
      * @param site
@@ -105,6 +108,11 @@ public class LoginAdminController {
         }
 
         String ip = RequestUtils.getIpAddress(request);
+        // 检查登录异常
+        if (loginExceptionComponent.isIpLocked(username, ip)) {
+            model.addAttribute(CommonConstants.ERROR, "login.locked");
+            return "login";
+        }
         SysUser user = service.findByName(site.getId(), username);
         if (CommonUtils.notEmpty(captcha)
                 || safeConfigComponent.enableCaptcha(site.getId(), SafeConfigComponent.CAPTCHA_MODULE_MANAGEMENT_SYSTEM)) {
@@ -112,10 +120,11 @@ public class LoginAdminController {
             request.getSession().removeAttribute("captcha");
             if (ControllerUtils.errorCustom("captcha.error", null == sessionCaptcha || !sessionCaptcha.equalsIgnoreCase(captcha),
                     model)) {
-                logLoginService.save(new LogLogin(site.getId(), username, null == user ? null : user.getId(), ip,
-                        LogLoginService.CHANNEL_WEB_MANAGER, LogLoginService.METHOD_PASSWORD, false, CommonUtils.getDate(),
-                        password));
-                return "login";
+                loginExceptionComponent.recordFailedAttempt(username, ip);
+            logLoginService.save(new LogLogin(site.getId(), username, null == user ? null : user.getId(), ip,
+                    LogLoginService.CHANNEL_WEB_MANAGER, LogLoginService.METHOD_PASSWORD, false, CommonUtils.getDate(),
+                    password));
+            return "login";
             }
         }
 
@@ -124,6 +133,7 @@ public class LoginAdminController {
                 || ControllerUtils.errorNotEquals("password", user, model)) {
             model.addAttribute("username", username);
             model.addAttribute("returnUrl", returnUrl);
+            loginExceptionComponent.recordFailedAttempt(username, ip);
             lockComponent.lock(site.getId(), LockComponent.ITEM_TYPE_IP_LOGIN, ip, null, true);
             logLoginService.save(new LogLogin(site.getId(), username, null, ip, LogLoginService.CHANNEL_WEB_MANAGER,
                     LogLoginService.METHOD_PASSWORD, false, CommonUtils.getDate(), password));
@@ -137,6 +147,7 @@ public class LoginAdminController {
             model.addAttribute("username", username);
             model.addAttribute("returnUrl", returnUrl);
             Long userId = user.getId();
+            loginExceptionComponent.recordFailedAttempt(username, ip);
             lockComponent.lock(site.getId(), LockComponent.ITEM_TYPE_LOGIN, String.valueOf(user.getId()), null, true);
             lockComponent.lock(site.getId(), LockComponent.ITEM_TYPE_IP_LOGIN, ip, null, true);
             logLoginService.save(new LogLogin(site.getId(), username, userId, ip, LogLoginService.CHANNEL_WEB_MANAGER,
@@ -159,6 +170,8 @@ public class LoginAdminController {
             model.addAttribute("returnUrl", returnUrl);
             return "redirect:otp/login";
         } else {
+            // 重置登录失败尝试
+            loginExceptionComponent.resetFailedAttempts(username, ip);
             service.updateLoginStatus(user.getId(), ip);
             String authToken = UUID.randomUUID().toString();
             Date now = CommonUtils.getDate();
