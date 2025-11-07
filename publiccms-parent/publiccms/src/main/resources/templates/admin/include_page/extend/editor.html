@@ -7,6 +7,7 @@
             <#if getAiChatEnable?? && getDictEnable?is_method && getAiChatEnable()>
                 <a class="button" href="simpleAi/chat.html?field=${inputName?url}" lookupGroup="" width="800" height="500">AI</a>
             </#if>
+            <a class="button" href="aiTool.html?field=${inputName?url}" lookupGroup="" width="800" height="500">AI Tools</a>
             <#if itemType?has_content && itemId?has_content>
                 <a class="button" href="cmsEditorHistory/lookup.html?itemType=${itemType?url}&itemId=${itemId?url}&fieldName=${extend.id.code?url}" lookupGroup=""><@t.page 'history'/></a>
             </#if>
