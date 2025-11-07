@@ -167,6 +167,39 @@ public class ExtendUtils {
     }
 
     /**
+     * @param text
+     * @param keywordsConfig
+     * @return 包含的敏感词列表
+     */
+    public static List<String> checkSensitive(@Nullable String text, @Nullable KeywordsConfig keywordsConfig) {
+        List<String> result = new ArrayList<>();
+        if (null != keywordsConfig && CommonUtils.notEmpty(text) && CommonUtils.notEmpty(keywordsConfig.getSensitiveWords())) {
+            for (String sensitiveWord : keywordsConfig.getSensitiveWords()) {
+                if (StringUtils.contains(text, sensitiveWord)) {
+                    result.add(sensitiveWord);
+                }
+            }
+        }
+        return result;
+    }
+
+    /**
+     * @param text
+     * @param keywordsConfig
+     * @return 是否包含敏感词
+     */
+    public static boolean containsSensitive(@Nullable String text, @Nullable KeywordsConfig keywordsConfig) {
+        if (null != keywordsConfig && CommonUtils.notEmpty(text) && CommonUtils.notEmpty(keywordsConfig.getSensitiveWords())) {
+            for (String sensitiveWord : keywordsConfig.getSensitiveWords()) {
+                if (StringUtils.contains(text, sensitiveWord)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * @param html
      * @param keywordsConfig
      * @return

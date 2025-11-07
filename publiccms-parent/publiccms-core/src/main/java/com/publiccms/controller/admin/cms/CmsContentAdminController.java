@@ -59,6 +59,8 @@ import com.publiccms.entities.sys.SysWorkflowProcess;
 import com.publiccms.entities.sys.SysWorkflowProcessItem;
 import com.publiccms.entities.sys.SysWorkflowProcessItemId;
 import com.publiccms.logic.component.config.ConfigDataComponent;
+import com.publiccms.logic.component.config.ContentConfigComponent;
+import com.publiccms.common.tools.ExtendUtils;
 import com.publiccms.logic.component.config.SiteConfigComponent;
 import com.publiccms.logic.component.exchange.ContentExchangeComponent;
 import com.publiccms.logic.component.exchange.ContentExportComponent;
@@ -118,6 +120,8 @@ public class CmsContentAdminController {
     protected SiteComponent siteComponent;
     @Resource
     protected ConfigDataComponent configDataComponent;
+    @Resource
+    protected ContentConfigComponent contentConfigComponent;
     @Resource
     private SysSiteService siteService;
     @Resource
@@ -191,6 +195,21 @@ public class CmsContentAdminController {
                 return CommonConstants.TEMPLATE_ERROR;
             }
             statisticsComponent.removeContent(entity.getId());
+        }
+
+        // 内容合规检测
+        ContentConfigComponent.KeywordsConfig keywordsConfig = contentConfigComponent.getKeywordsConfig(site.getId());
+        String contentText = attribute.getText();
+        if (ExtendUtils.containsSensitive(contentText, keywordsConfig)) {
+            List<String> sensitiveWords = ExtendUtils.checkSensitive(contentText, keywordsConfig);
+            model.put(CommonConstants.ERROR, "content.contains.sensitive.words:" + StringUtils.join(sensitiveWords, ","));
+            return CommonConstants.TEMPLATE_ERROR;
+        }
+        // 图片违规检测
+        List<String> imageViolations = imageComplianceComponent.checkImagesInHtml(contentText);
+        if (CommonUtils.notEmpty(imageViolations)) {
+            model.put(CommonConstants.ERROR, "content.contains.violation.images:" + StringUtils.join(imageViolations, ":"));
+            return CommonConstants.TEMPLATE_ERROR;
         }
 
         entity = service.saveTagAndAttribute(site, admin.getId(), admin.getDeptId(), entity, contentParameters, cmsModel,
