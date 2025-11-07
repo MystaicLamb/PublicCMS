@@ -1,0 +1,168 @@
+<script src="${base}/resource/plugins/marked/marked.min.js"></script>
+<div class="pageFormContent" layoutH>
+    <form>
+        <input name="field" value="${field!'text'}" type="hidden"/>
+        <dl class="nowrap">
+            <dt><@t.page 'function'/></dt>
+            <dd>
+                <select name="function" class="combox">
+                    <option value="generateText">${t.page('ai.generate_text')}</option>
+                    <option value="optimizeTitle">${t.page('ai.optimize_title')}</option>
+                    <option value="correctGrammar">${t.page('ai.correct_grammar')}</option>
+                    <option value="extractSummary">${t.page('ai.extract_summary')}</option>
+                    <option value="recommendKeywords">${t.page('ai.recommend_keywords')}</option>
+                </select>
+            </dd>
+        </dl>
+        
+        <#-- 生成文本 -->
+        <div id="generateTextSection">
+            <dl class="nowrap">
+                <dt>${t.page('prompt')}:</dt>
+                <dd>
+                    <textarea name="prompt" class="input" rows="3" cols="80"></textarea>
+                </dd>
+            </dl>
+        </div>
+        
+        <#-- 优化标题 -->
+        <div id="optimizeTitleSection" style="display: none;">
+            <dl class="nowrap">
+                <dt>${t.page('title')}:</dt>
+                <dd>
+                    <input name="title" class="input" type="text" size="80"/>
+                </dd>
+            </dl>
+            <dl class="nowrap">
+                <dt>${t.page('content')}:</dt>
+                <dd>
+                    <textarea name="content" class="input" rows="5" cols="80"></textarea>
+                </dd>
+            </dl>
+        </div>
+        
+        <#-- 校正语法 -->
+        <div id="correctGrammarSection" style="display: none;">
+            <dl class="nowrap">
+                <dt>${t.page('content')}:</dt>
+                <dd>
+                    <textarea name="content" class="input" rows="5" cols="80"></textarea>
+                </dd>
+            </dl>
+        </div>
+        
+        <#-- 提取摘要 -->
+        <div id="extractSummarySection" style="display: none;">
+            <dl class="nowrap">
+                <dt>${t.page('content')}:</dt>
+                <dd>
+                    <textarea name="content" class="input" rows="5" cols="80"></textarea>
+                </dd>
+            </dl>
+        </div>
+        
+        <#-- 推荐关键词 -->
+        <div id="recommendKeywordsSection" style="display: none;">
+            <dl class="nowrap">
+                <dt>${t.page('content')}:</dt>
+                <dd>
+                    <textarea name="content" class="input" rows="5" cols="80"></textarea>
+                </dd>
+            </dl>
+        </div>
+        
+        <dl class="nowrap">
+            <dt><@t.page 'result'/></dt>
+            <dd>
+                <textarea class="result" rows="10" style="width:80%;"></textarea>
+            </dd>
+        </dl>
+    </form>
+</div>
+<div class="formBar">
+    <ul>
+        <li><button type="button" class="button mdImport buttonDisabled">${t.page('use')}</button></li>
+        <li><button type="button" class="button close">${t.page('button.close')}</button></li>
+    </ul>
+</div>
+<script>
+// 功能选择切换
+$('select[name="function"]', $.pdialog.getCurrent()).on('change', function() {
+    var func = $(this).val();
+    
+    // 隐藏所有功能区域
+    $('#generateTextSection, #optimizeTitleSection, #correctGrammarSection, #extractSummarySection, #recommendKeywordsSection').hide();
+    
+    // 显示选中的功能区域
+    $('#' + func + 'Section').show();
+});
+
+// 初始化数据
+var field = $('[name="field"]', $.pdialog.getCurrent()).val();
+var editorContent = $('[name="' + field + '"]', navTab.getCurrentPanel()).val();
+var title = $('[name="title"]', navTab.getCurrentPanel()).val();
+
+// 设置默认值
+$('textarea[name="content"]', $.pdialog.getCurrent()).val(editorContent);
+$('input[name="title"]', $.pdialog.getCurrent()).val(title);
+
+// 提交按钮事件
+$('.send', $.pdialog.getCurrent()).on('click', function() {
+    var func = $('select[name="function"]', $.pdialog.getCurrent()).val();
+    var data = $('form', $.pdialog.getCurrent()).serialize();
+    
+    $.ajax({
+        url: 'aiTool/' + func,
+        type: 'POST',
+        data: data,
+        dataType: 'json',
+        success: function(result) {
+            if (result.success) {
+                var resultText = '';
+                
+                // 根据功能处理结果
+                if (func === 'generateText') {
+                    resultText = result.text;
+                } else if (func === 'optimizeTitle') {
+                    resultText = result.optimized;
+                } else if (func === 'correctGrammar') {
+                    resultText = result.corrected;
+                } else if (func === 'extractSummary') {
+                    resultText = result.summary;
+                } else if (func === 'recommendKeywords') {
+                    resultText = result.keywords.join(', ');
+                }
+                
+                $('textarea.result', $.pdialog.getCurrent()).val(resultText);
+                $('.mdImport', $.pdialog.getCurrent()).prop('disabled', false).removeClass('buttonDisabled');
+            } else {
+                alertMsg.error(result.message);
+            }
+        },
+        error: function() {
+            alertMsg.error(JUI.msg('networkError'));
+        }
+    });
+});
+
+// 使用结果按钮事件
+$('.mdImport', $.pdialog.getCurrent()).on('click', function() {
+    var func = $('select[name="function"]', $.pdialog.getCurrent()).val();
+    var resultText = $('textarea.result', $.pdialog.getCurrent()).val();
+    var field = $('[name="field"]', $.pdialog.getCurrent()).val();
+    
+    // 根据功能将结果插入到不同的字段
+    if (func === 'optimizeTitle') {
+        $('[name="title"]', navTab.getCurrentPanel()).val(resultText);
+    } else {
+        $('[name="' + field + '"]', navTab.getCurrentPanel()).val(resultText);
+    }
+    
+    $.pdialog.closeCurrent();
+});
+
+// 关闭按钮事件
+$('.close', $.pdialog.getCurrent()).on('click', function() {
+    $.pdialog.closeCurrent();
+});
+</script>
